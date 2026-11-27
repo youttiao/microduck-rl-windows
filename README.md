@@ -10,6 +10,25 @@ MicroDuck 是一只 25 cm 高、800 g、14 个 Dynamixel XL330 舵机的双足�
 
 ---
 
+## 📦 已发布到 GitHub 的三个仓库
+
+| 仓库 | 内容 |
+|---|---|
+| **[youttiao/microduck-rl-windows](https://github.com/youttiao/microduck-rl-windows)** ← **本仓库** | 中文文档、搭建脚本、重定向工具链、上游完整移植的补丁 |
+| **[youttiao/microduck_rl](https://github.com/youttiao/microduck_rl)** | 上游 `microduck_rl` 的 fork。默认分支 `develop` = Windows 移植 + 表达性/踏步环境，`upstream-develop` = 上游原样 |
+| **[youttiao/microduck-challenges](https://github.com/youttiao/microduck-challenges)** | 上游 `microduck-challenges` 的 fork，带 Windows CUDA 路由 |
+
+朋友要上手，**克隆 fork 就够了**（默认分支就是能用的版本）：
+
+```bash
+git clone https://github.com/youttiao/microduck_rl.git
+cd microduck_rl
+uv sync
+uv run list-envs
+```
+
+---
+
 ## 🚨 最重要的一件事：上游在 Windows 上是坏的
 
 直接 `uv sync` 会装上一个 **CPU 版 torch**，然后训练第一步就崩：
