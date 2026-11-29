@@ -69,7 +69,7 @@ def find_sources(src: Path) -> list[Path]:
     if src.is_file():
         return [src]
     out = []
-    for ext in ("*.npy", "*.npz", "*.json", "*.csv"):
+    for ext in ("*.bvh", "*.npy", "*.npz", "*.json", "*.csv"):
         out.extend(sorted(src.glob(ext)))
     # A .npy whose names live in a sidecar .json is one motion, not two.
     json_sidecars = {p.with_suffix(".joints.json") for p in out}
@@ -97,6 +97,12 @@ def main(argv=None) -> int:
     ap.add_argument("--length-scale", type=float, default=None)
     ap.add_argument("--time-scale", type=float, default=None)
     ap.add_argument("--contact-height", type=float, default=0.03)
+    ap.add_argument("--max-clearance", type=float, default=0.025,
+                    help="cap on the swing clearance (m); the duck's own motions "
+                         "lift a foot 16-18 mm")
+    ap.add_argument("--auto-window", type=float, default=0.0,
+                    help="take this many seconds from the most active stretch "
+                         "of each motion (most foot travel)")
     ap.add_argument("--register", action="store_true",
                     help="also add the DataMotion entries to expressive_motions.py")
     ap.add_argument("--dry-run", action="store_true")
@@ -121,12 +127,16 @@ def main(argv=None) -> int:
     for src in sources:
         name = motion_name(src)
         try:
-            joints, fps, names = load_joints(src)
+            joints, fps, names, rot = load_joints(src)
             t, vals, info, _q, steps = retarget(joints, names, fps, ik,
                                                smooth_s=args.smooth_s,
                                                tail_frac=args.tail_frac,
                                                full_body=args.full_body,
                                                contact_height=args.contact_height,
+                                               max_clearance=args.max_clearance,
+                                               auto_window=args.auto_window,
+                                               rotations=rot[0] if rot else None,
+                                               rot_names=rot[1] if rot else None,
                                                **kw)
         except Exception as exc:  # noqa: BLE001
             print(f"  SKIP {name}: {exc}", file=sys.stderr)

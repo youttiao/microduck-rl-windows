@@ -30,6 +30,7 @@ from pathlib import Path
 
 import mujoco
 import numpy as np
+from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
 # The four head joints, in the order the solver works with them.
@@ -168,6 +169,102 @@ class DuckHeadIK:
         mujoco.mj_forward(self.model, self.data)
         return self._site_R()
 
+    # -- the inverse problem -------------------------------------------------
+
+    def _residual(self, target_R: np.ndarray, q: np.ndarray) -> np.ndarray:
+        """The rotation error (world frame) of `q` against `target_R`."""
+        R = self.head_orientation(q)
+        return Rotation.from_matrix(target_R @ R.T).as_rotvec()
+
+    def seed(self, target_R: np.ndarray, split: float = 0.5,
+             branch: int = 0) -> np.ndarray:
+        """A starting guess for the solver.
+
+        Each head joint is a pure rotation about a distinct axis, so the
+        head's relative orientation splits cleanly in the small-angle limit:
+        pitch = head_pitch - neck_pitch (the two are geared in OPPOSITE
+        directions), yaw = head_yaw, roll = -head_roll. Inverting the
+        target's own Euler angles therefore gives a guess that is already
+        inside the joint ranges.
+
+        Without it the damped least squares walks into a corner where a
+        saturated joint cancels the step: it stalls tens of degrees away
+        from a target the head CAN reach.
+
+        `split` is how much of the pitch the neck takes (0 = all in the
+        head, 1 = all in the neck); the two are geared oppositely, so the
+        same pitch can be reached either way, and the two basins are not
+        the same. `branch` picks one of the two Euler decompositions of the
+        target, which differ by a 180 degree yaw and a flipped pitch.
+        """
+        yaw, pitch, roll = Rotation.from_matrix(target_R).as_euler("ZYX")
+        if branch:
+            yaw, pitch, roll = yaw + np.pi, np.pi - pitch, roll + np.pi
+        # neck_pitch and head_pitch share the pitch between them.
+        lo_n, hi_n = float(self.lo[0]), float(self.hi[0])
+        lo_h, hi_h = float(self.lo[1]), float(self.hi[1])
+        a, b = max(lo_n, lo_h - pitch), min(hi_n, hi_h - pitch)
+        if a <= b:
+            neck = float(np.clip(self.q_home[0] + split * 0.5 * (b - a), a, b))
+        else:
+            neck = float(np.clip(self.q_home[0], lo_n, hi_n))
+        head = float(np.clip(neck + pitch, lo_h, hi_h))
+        q = np.array([
+            neck,
+            head,
+            float(np.clip(yaw, self.lo[2], self.hi[2])),
+            float(np.clip(-roll, self.lo[3], self.hi[3])),
+        ])
+        return np.clip(q, self.lo, self.hi)
+
+    def _dls(self, target_R: np.ndarray, q0: np.ndarray, iters: int = 60,
+             damping: float = 1e-3) -> tuple[np.ndarray, float]:
+        """Damped least squares with a limit-aware active set."""
+        q = np.clip(np.asarray(q0, dtype=float), self.lo, self.hi)
+        n = len(HEAD_JOINTS)
+        free = np.ones(n, bool)
+        lam = damping
+        for _ in range(iters):
+            err = self._residual(target_R, q)
+            if np.linalg.norm(err) < 1e-4:
+                break
+            J = self._axes_world()
+            dq = np.zeros(n)
+            # A joint sitting ON its limit and pushed further out is pinned:
+            # leaving it in the solve cancels the whole step and the solver
+            # stalls. Pin it and re-solve for the rest.
+            for _try in range(n + 1):
+                if not free.any():
+                    break
+                Jf = J[:, free]
+                dqf = Jf.T @ np.linalg.solve(Jf @ Jf.T + (lam ** 2) * np.eye(3), err)
+                pinned = False
+                for i, k in enumerate(np.flatnonzero(free)):
+                    if q[k] >= self.hi[k] - 1e-9 and dqf[i] > 0:
+                        free[k] = False
+                        pinned = True
+                    elif q[k] <= self.lo[k] + 1e-9 and dqf[i] < 0:
+                        free[k] = False
+                        pinned = True
+                if not pinned:
+                    dq[free] = dqf
+                    break
+            lam = max(1e-4, lam * (0.9 if np.linalg.norm(err) < 0.3 else 1.05))
+            q = np.clip(q + dq, self.lo, self.hi)
+        return q, float(np.linalg.norm(self._residual(target_R, q)))
+
+    def _polish(self, target_R: np.ndarray, q0: np.ndarray) -> tuple[np.ndarray, float]:
+        """A bounded trust-region polish, for the cases the DLS cannot finish."""
+        try:
+            out = least_squares(lambda q: self._residual(target_R, q),
+                                np.clip(q0, self.lo, self.hi),
+                                bounds=(self.lo, self.hi),
+                                xtol=1e-12, ftol=1e-12, gtol=1e-12)
+        except Exception:  # noqa: BLE001 - a failed polish must not lose the solve
+            return q0, float(np.linalg.norm(self._residual(target_R, q0)))
+        q = np.clip(out.x, self.lo, self.hi)
+        return q, float(np.linalg.norm(self._residual(target_R, q)))
+
     def solve(self, target_R: np.ndarray, q_init: np.ndarray | None = None,
               iters: int = 60, damping: float = 1e-3) -> tuple[np.ndarray, float]:
         """Joint values that put the look frame closest to `target_R`.
@@ -175,25 +272,29 @@ class DuckHeadIK:
         Returns (q, residual_radians). The residual is the geodesic angle
         between the achieved and the target orientation.
         """
-        q = np.array(self.q_home if q_init is None else q_init, dtype=float)
-        q = np.clip(q, self.lo, self.hi)
-        lam = damping
-        for it in range(iters):
-            R = self.head_orientation(q)
-            err = Rotation.from_matrix(target_R @ R.T).as_rotvec()
-            if np.linalg.norm(err) < 1e-4:
-                break
-            J = self._axes_world()
-            # Damped least squares:  dq = J^T (J J^T + lam^2 I)^-1 err
-            JJt = J @ J.T + (lam ** 2) * np.eye(3)
-            dq = J.T @ np.linalg.solve(JJt, err)
-            # Damp harder when we are far away, so the first steps do not
-            # fling the joints to their limits.
-            lam = max(1e-4, lam * (0.9 if np.linalg.norm(err) < 0.3 else 1.05))
-            q = np.clip(q + dq, self.lo, self.hi)
-        R = self.head_orientation(q)
-        residual = float(np.linalg.norm(Rotation.from_matrix(target_R @ R.T).as_rotvec()))
-        return q, residual
+        seeds = [self.seed(target_R, 0.5, 0), self.seed(target_R, 0.5, 1),
+                 self.seed(target_R, 0.0, 0), self.seed(target_R, 1.0, 0)]
+        if q_init is not None:
+            seeds.insert(0, np.asarray(q_init, dtype=float))
+        best: tuple[np.ndarray, float] | None = None
+        for s in seeds:
+            cand = self._dls(target_R, s, iters, damping)
+            if best is None or cand[1] < best[1]:
+                best = cand
+        assert best is not None
+        # The DLS is a local method; where it does not land on the target,
+        # a bounded trust-region solver on the same residual finishes it --
+        # started from more than one seed, because the rotation landscape
+        # has several basins and the target's Euler branch decides which
+        # one a start lands in.
+        if best[1] > 0.03:                      # ~1.7 degrees
+            for s in [best[0]] + seeds:
+                polished = self._polish(target_R, s)
+                if polished[1] < best[1]:
+                    best = polished
+                if best[1] <= 0.01:
+                    break
+        return best
 
     def solve_series(self, targets: np.ndarray, q_init: np.ndarray | None = None):
         """Solve a sequence of orientations, warm-starting each from the last.

@@ -1,16 +1,19 @@
 """Test the BVH reader against a hand-built file.
 
-A BVH stores a skeleton and per-frame channel values, so the world
-positions have to come out of the forward kinematics. This builds a small
-file whose answer is known exactly -- a root translated and rotated, with a
-child at a known offset -- and checks the parsed positions.
+A BVH stores a skeleton rather than positions, so the world positions have
+to come out of forward kinematics. This builds a small file whose answer is
+known exactly -- a root translated and rotated, with a child at a known
+offset -- and checks the parsed positions.
+
+The file uses the STANDARD leaf form ("End Site" followed by its own
+{ OFFSET 0 0 0 } block), because that is what real files have and it is
+where a naive parser silently mis-nests the hierarchy.
 
     python test_bvh.py
 """
 
 from __future__ import annotations
 
-import math
 import sys
 import tempfile
 from pathlib import Path
@@ -22,44 +25,53 @@ sys.path.insert(0, str(HERE))
 
 from bvh import load_bvh  # noqa: E402
 
-HIERARCHY = """HIERARCHY
+T = "\t"
+
+HIERARCHY = f"""HIERARCHY
 ROOT Hips
-{
-\tOFFSET 0.00 0.00 0.00
-\tCHANNELS 6 Xposition Yposition Zposition Zrotation Xrotation Yrotation
-\tJOINT LeftUpLeg
-\t{
-\t\tOFFSET 0.00 0.10 0.00
-\t\tCHANNELS 3 Zrotation Xrotation Yrotation
-\t\tJOINT LeftFoot
-\t\t{
-\t\t\tOFFSET 0.00 0.00 -0.40
-\t\t\tCHANNELS 3 Zrotation Xrotation Yrotation
-\t\t\tJOINT LeftToeBase
-\t\t\t{
-\t\t\t\tOFFSET 0.00 0.00 0.10
-\t\t\t\tCHANNELS 3 Zrotation Xrotation Yrotation
-\t\t\t}
-\t\t}
-\t}
-\tJOINT Spine
-\t{
-\t\tOFFSET 0.00 0.00 0.30
-\t\tCHANNELS 3 Zrotation Xrotation Yrotation
-\t\tJOINT Head
-\t\t{
-\t\t\tOFFSET 0.00 0.00 0.25
-\t\t\tCHANNELS 3 Zrotation Xrotation Yrotation
-\t\t}
-\t}
-}
+{{
+{T}OFFSET 0.00 0.00 0.00
+{T}CHANNELS 6 Xposition Yposition Zposition Zrotation Xrotation Yrotation
+{T}JOINT LeftUpLeg
+{T}{{
+{T}{T}OFFSET 0.00 0.10 0.00
+{T}{T}CHANNELS 3 Zrotation Xrotation Yrotation
+{T}{T}JOINT LeftFoot
+{T}{T}{{
+{T}{T}{T}OFFSET 0.00 0.00 -0.40
+{T}{T}{T}CHANNELS 3 Zrotation Xrotation Yrotation
+{T}{T}{T}JOINT LeftToeBase
+{T}{T}{T}{{
+{T}{T}{T}{T}OFFSET 0.00 0.00 0.10
+{T}{T}{T}{T}CHANNELS 3 Zrotation Xrotation Yrotation
+{T}{T}{T}{T}End Site
+{T}{T}{T}{T}{{
+{T}{T}{T}{T}{T}OFFSET 0.00 0.00 0.00
+{T}{T}{T}{T}}}
+{T}{T}{T}}}
+{T}{T}}}
+{T}}}
+{T}JOINT Spine
+{T}{{
+{T}{T}OFFSET 0.00 0.00 0.30
+{T}{T}CHANNELS 3 Zrotation Xrotation Yrotation
+{T}{T}JOINT Head
+{T}{T}{{
+{T}{T}{T}OFFSET 0.00 0.00 0.25
+{T}{T}{T}CHANNELS 3 Zrotation Xrotation Yrotation
+{T}{T}{T}End Site
+{T}{T}{T}{{
+{T}{T}{T}{T}OFFSET 0.00 0.00 0.00
+{T}{T}{T}}}
+{T}{T}}}
+{T}}}
+}}
 """
 
 
 def main() -> int:
     tmp = Path(tempfile.gettempdir()) / "_bvh_test.bvh"
     # frame 0: everything zero. frame 1: the root at (1,2,3), turned 90 deg about Z.
-    # The skeleton has 6 root channels and 5 child joints of 3 -> 21 numbers a frame.
     frame0 = "0 0 0 0 0 0" + " 0 0 0" * 5
     frame1 = "1 2 3 90 0 0" + " 0 0 0" * 5
     text = HIERARCHY + "MOTION\nFrames: 2\nFrame Time: 0.01\n" + frame0 + "\n" + frame1 + "\n"
@@ -85,6 +97,8 @@ def main() -> int:
     check("frame0 left_foot z", pos[0, idx["l_foot"], 2], -0.40)
     check("frame0 head z", pos[0, idx["head"], 2], 0.55)
     check("frame0 l_foot y", pos[0, idx["l_foot"], 1], 0.10)
+    # the leaf's own offset must survive the End Site block
+    check("frame0 l_toe z", pos[0, idx["l_toe"], 2], -0.30)
 
     # frame 1: the root is at (1,2,3) and rotated 90 deg about Z, so every
     # child offset is turned with it. LeftUpLeg's local (0, 0.10, 0) becomes

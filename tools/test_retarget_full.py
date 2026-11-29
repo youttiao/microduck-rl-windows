@@ -55,7 +55,13 @@ def build_walk(n=300, fps=30.0, step_period=0.5, n_steps=4.0):
     for i in range(n):
         phase = (t[i] / step_period) % 1.0   # 0..1 within a step cycle
         base = BODY.copy()
-        base[ORDER.index("pelvis")] += np.array([pelvis_x[i], 0.0, 0.0])
+        # The WHOLE trunk travels with the pelvis -- only the feet stay put in
+        # the world. Moving the pelvis alone would leave the neck behind, and
+        # the neck-to-pelvis vector (the body's up axis) would tilt as the
+        # body walked.
+        for _k in ("pelvis", "l_hip", "r_hip", "l_shoulder", "r_shoulder",
+                   "neck", "head", "l_ear", "r_ear"):
+            base[ORDER.index(_k)] += np.array([pelvis_x[i], 0.0, 0.0])
 
         for side, foot_name, phase_off in (("l", "l_foot", 0.0), ("r", "r_foot", 0.5)):
             p = (phase + phase_off) % 1.0

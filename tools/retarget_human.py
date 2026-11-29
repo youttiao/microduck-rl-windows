@@ -52,6 +52,7 @@ the accepted input formats.
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import math
 import sys
@@ -69,17 +70,19 @@ REF_CHANNELS = ("roll", "pitch", "yaw", "dz",
 JOINT_ALIASES = {
     "pelvis":     ("pelvis", "root", "hips", "hip", "pelvis_joint"),
     "head":       ("head", "head_joint"),
-    "neck":       ("neck", "neck_joint", "base_of_spine", "spine", "spine1"),
-    "l_hip":      ("left_hip", "l_hip", "hip_l"),
-    "r_hip":      ("right_hip", "r_hip", "hip_r"),
-    "l_shoulder": ("left_shoulder", "l_shoulder", "shoulder_l"),
-    "r_shoulder": ("right_shoulder", "r_shoulder", "shoulder_r"),
+    "neck":       ("neck", "neck_joint", "base_of_spine", "spine", "spine1", "spine2"),
+    "l_hip":      ("left_hip", "l_hip", "hip_l", "leftupleg"),
+    "r_hip":      ("right_hip", "r_hip", "hip_r", "rightupleg"),
+    # LAFAN1's "LeftShoulder" is a clavicle; the shoulder JOINT position is
+    # "LeftArm", so that one has to win.
+    "l_shoulder": ("leftarm", "left_shoulder", "l_shoulder", "shoulder_l"),
+    "r_shoulder": ("rightarm", "right_shoulder", "r_shoulder", "shoulder_r"),
     "l_foot":     ("left_foot", "l_foot", "foot_l", "left_ankle", "l_ankle"),
     "r_foot":     ("right_foot", "r_foot", "foot_r", "right_ankle", "r_ankle"),
     "l_ear":      ("left_ear", "l_ear", "ear_l"),
     "r_ear":      ("right_ear", "r_ear", "ear_r"),
-    "l_toe":      ("left_toe", "l_toe", "toe_l", "left_foot_tip"),
-    "r_toe":      ("right_toe", "r_toe", "toe_r", "right_foot_tip"),
+    "l_toe":      ("left_toe", "l_toe", "toe_l", "lefttoe", "lefttoebase", "left_foot_tip"),
+    "r_toe":      ("right_toe", "r_toe", "toe_r", "righttoe", "righttoebase", "right_foot_tip"),
 }
 
 # The 12 step channels the expressive env reads, in the CSV's order.
@@ -97,6 +100,12 @@ HUMAN_LEG_LENGTH = 0.85
 
 # A human's foot counts as "planted" while it is within this of the ground.
 DEFAULT_CONTACT_HEIGHT = 0.03
+
+# The duck's swing clearance ceiling. Its own recorded motions lift a foot
+# 16-18 mm (demo_walk.csv, tremendous_steps.csv) and the stepping reward
+# taxes a lift beyond 50 mm, so anything above ~25 mm is a reference the
+# policy can never earn.
+DEFAULT_MAX_CLEARANCE = 0.025
 
 # The duck's standing pelvis height (expressive_motions.STAND_HEIGHT). Used to
 # report the scale, not in the maths.
@@ -131,11 +140,74 @@ def _orthonormalise(left_axis: np.ndarray, up: np.ndarray) -> tuple[np.ndarray, 
     return fwd, left, u
 
 
-def _frames(joints: np.ndarray, idx: dict[str, int], want_ears: bool) -> tuple[np.ndarray, np.ndarray]:
-    """Trunk and head rotation matrices per frame, columns = (fwd, left, up)."""
+def _fit_permutation(R_file: np.ndarray, R_t: np.ndarray) -> tuple[np.ndarray, float]:
+    """The signed permutation M with R_file[n] @ M ~= R_t[n], and its error.
+
+    A motion file's joint frames all share the ROOT's rest axes, and the
+    duck's convention is x = forward, y = left, z = up. The two differ by
+    one fixed signed permutation -- but WHICH one depends on the file
+    (CMU's BVH is z-up with the character along +X, LAFAN1's is y-up along
+    +Z), and guessing it is how a head ends up 90 degrees out. So the data
+    decides: try all 48 signed permutations and keep the one that fits the
+    trunk's geometric frame best.
+    """
+    n = len(R_file)
+    step = max(1, n // 400)          # a few hundred frames are plenty
+    Rf, Rt = R_file[::step], R_t[::step]
+    best: tuple[np.ndarray, float] | None = None
+    for perm in itertools.permutations(range(3)):
+        for signs in itertools.product((1.0, -1.0), repeat=3):
+            M = np.zeros((3, 3))
+            for a, c in enumerate(perm):
+                M[c, a] = signs[a]
+            err = float(np.median(np.linalg.norm(
+                np.einsum("nij,jk->nik", Rf, M) - Rt, axis=(1, 2))))
+            if best is None or err < best[1]:
+                best = (M, err)
+    assert best is not None
+    return best
+
+
+def _axis_convention(R_t: np.ndarray, rotations: np.ndarray, rot_names: list[str],
+                     idx: dict[str, int]) -> np.ndarray:
+    """The motion file's axis convention, as a signed permutation.
+
+    The reference joint is the one whose accumulated FK rotation tracks the
+    geometric trunk frame best: the neck follows the spine's bend, the
+    pelvis does not.
+    """
+    best: tuple[np.ndarray, float] | None = None
+    for name in ("neck", "pelvis"):
+        if name not in idx or name not in rot_names:
+            continue
+        cand = _fit_permutation(rotations[:, rot_names.index(name)], R_t)
+        if best is None or cand[1] < best[1]:
+            best = cand
+    if best is None:
+        raise ValueError("no reference joint with FK rotations")
+    return best[0]
+
+
+def _frames(joints: np.ndarray, idx: dict[str, int], want_ears: bool,
+            rotations: np.ndarray | None = None,
+            rot_names: list[str] | None = None
+            ) -> tuple[np.ndarray, np.ndarray]:
+    """Trunk and head rotation matrices per frame, columns = (fwd, left, up).
+
+    Both frames are built from the SKELETON, never from the file's world
+    axes: the up direction comes from the neck, the left from the
+    shoulders. That makes the result independent of whatever axis
+    convention the motion file happens to use -- CMU's BVH is z-up,
+    LAFAN1's is y-up, and reading the latter's world axes as z-up turns a
+    standing human into a 90-degree lean.
+
+    `rotations` (the FK joint rotations, when the source has them) supplies
+    the head's twist. Without it -- and without ear joints -- the head's
+    yaw and roll cannot be recovered from positions alone, because the head
+    is a single rigid body hanging off the neck.
+    """
     n = joints.shape[0]
     R_t = np.zeros((n, 3, 3))
-    R_h = np.zeros((n, 3, 3))
     pelvis = joints[:, idx["pelvis"]]
     ls = joints[:, idx["l_shoulder"]]
     rs = joints[:, idx["r_shoulder"]]
@@ -143,25 +215,67 @@ def _frames(joints: np.ndarray, idx: dict[str, int], want_ears: bool) -> tuple[n
     neck = joints[:, idx["neck"]] if "neck" in idx else 0.5 * (ls + rs)
     have_ears = want_ears and "l_ear" in idx and "r_ear" in idx
 
+    head_rot = None
+    if rotations is not None and rot_names is not None and "head" in rot_names:
+        head_rot = rotations[:, rot_names.index("head")]
+
     for i in range(n):
         # --- trunk -------------------------------------------------------
-        # The up axis comes from the NECK (or the shoulder midpoint), not
-        # from the head: the head moves relative to the trunk, so using it
-        # would tilt the trunk frame with every nod.
         left = _norm(ls[i] - rs[i])                 # right shoulder -> left shoulder
         up_raw = _norm(neck[i] - pelvis[i])
         fwd, lft, up = _orthonormalise(left, up_raw)
         R_t[i] = np.stack([fwd, lft, up], axis=1)
 
-        # --- head --------------------------------------------------------
+    # --- head ------------------------------------------------------------
+    if head_rot is not None:
+        # The head is one rigid body hanging off the neck, so its twist has
+        # to come from the FK rotations -- but they are in the FILE's axis
+        # convention, which is not the duck's. One fixed signed permutation
+        # maps one onto the other, and the trunk's geometric frame says
+        # which one it is.
+        M = _axis_convention(R_t, rotations, rot_names, idx)
+        R_h = np.einsum("nij,jk->nik", head_rot, M)
+        return R_t, R_h
+
+    R_h = np.zeros((n, 3, 3))
+    for i in range(n):
         up_h_raw = _norm(head[i] - neck[i])
         if have_ears:
             left_h = _norm(joints[i, idx["l_ear"]] - joints[i, idx["r_ear"]])
         else:
-            left_h = left
+            # No ears and no rotations: the head's twist is unrecoverable.
+            left_h = _norm(ls[i] - rs[i])
         fwd_h, lft_h, up_h = _orthonormalise(left_h, up_h_raw)
         R_h[i] = np.stack([fwd_h, lft_h, up_h], axis=1)
     return R_t, R_h
+
+
+def to_reference_frame(joints: np.ndarray, R_ref: np.ndarray) -> np.ndarray:
+    """Move positions into the gravity-aligned reference frame.
+
+    The motion file's world axes mean nothing: CMU's BVH is z-up, LAFAN1's
+    is y-up. Once the frame is built from the body's own up direction, z in
+    THIS frame is vertical and x, y are horizontal -- which is what the
+    duck's env measures, and what the height and travel channels need.
+    """
+    return (joints - joints[0]) @ R_ref
+
+
+def gravity_frame(R_t: np.ndarray) -> np.ndarray:
+    """A constant reference frame with z along the body's own up direction.
+
+    The motion file's world axes mean nothing (CMU's BVH is z-up,
+    LAFAN1's is y-up), but the BODY's up direction is unambiguous: it is
+    the direction the neck is from the pelvis. Averaging it over the motion
+    gives the gravity direction, and with it a reference frame in which a
+    standing human is at roll = pitch = 0 -- which is what the duck's env
+    expects, since it measures the trunk's roll and pitch absolutely.
+    """
+    up = _norm(R_t[:, :, 2].mean(axis=0))
+    fwd = R_t[:, :, 0].mean(axis=0)
+    fwd = _norm(fwd - up * float(np.dot(fwd, up)))
+    left = _norm(np.cross(up, fwd))        # fwd x left = up
+    return np.stack([fwd, left, up], axis=1)
 
 
 def zyx_euler(R: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -178,8 +292,15 @@ def zyx_euler(R: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 # ---------------------------------------------------------------- loading
 
-def load_joints(path: Path, fps: float | None = None) -> tuple[np.ndarray, float, list[str] | None]:
+def load_joints(path: Path, fps: float | None = None
+                 ) -> tuple[np.ndarray, float, list[str] | None, tuple | None]:
     """Load (N, J, 3) joint positions.
+
+    Returns (positions, fps, names, rotations) where `rotations` is
+    (array (N, J, 3, 3), names) when the source carries per-joint
+    orientations, else None. The head's twist needs them: a head is one
+    rigid body, so without its rotation (or without ear joints) its yaw and
+    roll cannot be recovered from positions alone.
 
     Accepted:
       .npy   -> array (N, J, 3)
@@ -196,7 +317,7 @@ def load_joints(path: Path, fps: float | None = None) -> tuple[np.ndarray, float
         if fps is None:
             fps = float(d.get("fps", 30.0))
     if p.suffix == ".npy":
-        return np.load(p).astype(np.float64), (fps or 30.0), names
+        return np.load(p).astype(np.float64), (fps or 30.0), names, None
     if p.suffix == ".npz":
         z = np.load(p, allow_pickle=True)
         names = [str(x) for x in z["joint_names"]] if "joint_names" in z else None
@@ -206,24 +327,24 @@ def load_joints(path: Path, fps: float | None = None) -> tuple[np.ndarray, float
             arr = next(z[k] for k in z.files if z[k].ndim == 3 and z[k].shape[-1] == 3)
         if fps is None:
             fps = float(z["fps"]) if "fps" in z else 30.0
-        return np.asarray(arr, dtype=np.float64), fps, names
+        return np.asarray(arr, dtype=np.float64), fps, names, None
     if p.suffix == ".json":
         d = json.loads(p.read_text(encoding="utf-8"))
         if fps is None:
             fps = float(d.get("fps", 30.0))
-        return np.asarray(d["joints"], dtype=np.float64), fps, d.get("joint_names")
+        return np.asarray(d["joints"], dtype=np.float64), fps, d.get("joint_names"), None
     if p.suffix == ".csv":
         raw = np.loadtxt(p, delimiter=",", comments="#")
         if raw.ndim == 1:
             raw = raw[None, :]
-        return raw.reshape(raw.shape[0], -1, 3).astype(np.float64), (fps or 30.0), names
+        return raw.reshape(raw.shape[0], -1, 3).astype(np.float64), (fps or 30.0), names, None
     if p.suffix == ".bvh":
         # A BVH stores a skeleton, not positions: this runs the forward
         # kinematics to get the world positions.
         from bvh import load_bvh
 
-        pos, _rot, bvh_fps, bvh_names = load_bvh(p)
-        return pos, (fps or bvh_fps), bvh_names
+        pos, rot, bvh_fps, bvh_names = load_bvh(p)
+        return pos, (fps or bvh_fps), bvh_names, (rot, bvh_names)
     raise ValueError(f"unsupported file type: {p.suffix}")
 
 
@@ -342,32 +463,71 @@ def retarget(joints: np.ndarray, names: list[str] | None, fps: float,
              full_body: bool = False,
              length_scale: float | None = None,
              time_scale: float | None = None,
-             contact_height: float = DEFAULT_CONTACT_HEIGHT):
+             contact_height: float = DEFAULT_CONTACT_HEIGHT,
+             max_clearance: float = DEFAULT_MAX_CLEARANCE,
+             start_seconds: float = 0.0,
+             max_seconds: float = 0.0,
+             auto_window: float = 0.0,
+             rotations: np.ndarray | None = None,
+             rot_names: list[str] | None = None):
     """Human joints -> (t, values(8), info, head_joints, steps).
 
     `head_joints` is the solved (neck_pitch, head_pitch, head_yaw, head_roll)
     at the source rate, for checking the head orientation against the truth.
     `steps` is the 12 step channels (None unless `full_body`).
+
+    `start_seconds` / `max_seconds` cut a window out of the motion. Mocap
+    libraries are often minutes long (LAFAN1's clips are 100-240 s); a
+    training reference wants one coherent action.
     """
     idx = resolve_joints(names)
+    i0, i1 = 0, len(joints)
+    if auto_window and not max_seconds:
+        # Pick the window with the most foot travel -- the most "active" stretch
+        # of the clip. Mocap libraries are minutes long and most of it is
+        # standing around; a fixed offset lands on dead air half the time.
+        feet_idx = [idx[k] for k in ("l_foot", "r_foot") if k in idx]
+        if feet_idx:
+            step = np.linalg.norm(
+                np.diff(joints[:, feet_idx, :2], axis=0), axis=2).sum(axis=1)
+            cum = np.concatenate([[0.0], np.cumsum(step)])
+            w = int(auto_window * fps)
+            if 0 < w < len(cum):
+                travel = cum[w:] - cum[:-w]
+                i0 = int(np.argmax(travel))
+                i1 = i0 + w
+    if start_seconds or max_seconds:
+        i0 = max(0, int(start_seconds * fps))
+        i1 = len(joints) if not max_seconds else min(len(joints), i0 + int(max_seconds * fps))
+    joints = joints[i0:i1]
+    if rotations is not None:
+        # The FK rotations are per frame, so the window has to cut them too.
+        rotations = rotations[i0:i1]
     n = joints.shape[0]
     t_in = np.arange(n) / float(fps)
 
-    # --- trunk orientation, relative to the motion's first frame ----------
-    R_t, R_h = _frames(joints, idx, want_ears=True)
-    roll, pitch, yaw = zyx_euler(R_t)
-    r0, p0, y0 = zyx_euler(R_t[0][None])[0][0], zyx_euler(R_t[0][None])[1][0], zyx_euler(R_t[0][None])[2][0]
-    # The env measures the trunk's roll and pitch ABSOLUTELY (only the yaw is
-    # taken relative to the motion's start), so the reference starts from the
-    # duck's own standing attitude, not from zero.
-    roll = roll - r0 + ik.trunk_rpy_home[0]
-    pitch = pitch - p0 + ik.trunk_rpy_home[1]
-    yaw = np.mod(yaw - y0 + math.pi, 2 * math.pi) - math.pi      # wrapped
+    # --- trunk orientation, in a gravity-aligned frame --------------------
+    # The file's own world axes are not the duck's (CMU's BVH is z-up,
+    # LAFAN1's is y-up), so the attitude is expressed in a frame built from
+    # the BODY's up direction. A standing human then reads roll = pitch = 0,
+    # which is what the env expects: it measures the trunk's roll and pitch
+    # ABSOLUTELY and only takes the yaw relative to the motion's start.
+    R_t, R_h = _frames(joints, idx, want_ears=True,
+                       rotations=rotations, rot_names=rot_names)
+    R_ref = gravity_frame(R_t)
+    # Everything positional (height, foot targets, travel) is measured in the
+    # gravity-aligned frame, so "up" is up whatever the file's axes are.
+    P = to_reference_frame(joints, R_ref)
+    roll, pitch, yaw = zyx_euler(np.einsum("ij,njk->nik", R_ref.T, R_t))
+    yaw0 = float(yaw[0])
+    roll = roll + ik.trunk_rpy_home[0]
+    pitch = pitch + ik.trunk_rpy_home[1]
+    yaw = np.mod(yaw - yaw0 + math.pi, 2 * math.pi) - math.pi      # wrapped
 
     # --- trunk height ------------------------------------------------------
     feet = [idx[k] for k in ("l_foot", "r_foot") if k in idx]
-    foot_z = joints[:, feet, 2].mean(axis=1) if feet else np.zeros(n)
-    dz = (joints[:, idx["pelvis"], 2] - foot_z)
+    foot_z = P[:, feet, 2].mean(axis=1) if feet else np.zeros(n)
+    dz = (P[:, idx["pelvis"], 2] - foot_z)
     dz = (dz - dz[0]) * height_scale
 
     # --- head: solve the four joints against the real robot ----------------
@@ -392,10 +552,11 @@ def retarget(joints: np.ndarray, names: list[str] | None, fps: float,
     steps_t = None
     if full_body:
         steps_t, steps, step_info = retarget_full_body(
-            joints, names, fps, float(y0),
+            P, names, fps, yaw0,
             length_scale=length_scale,
             time_scale=time_scale,
             contact_height=contact_height,
+            max_clearance=max_clearance,
         )
         # A single time axis for the whole CSV: the step channels and the
         # trunk channels must share it, so the motion is re-timed (slowed) for
@@ -462,7 +623,7 @@ def retarget(joints: np.ndarray, names: list[str] | None, fps: float,
         },
         "peak": {c: round(float(np.abs(vals[:, i]).max()), 4)
                  for i, c in enumerate(REF_CHANNELS)},
-        "yaw0": round(float(y0), 5),
+        "yaw0": round(float(yaw0), 5),
     }
     if step_info:
         info["steps"] = step_info
@@ -473,8 +634,12 @@ def retarget_full_body(joints: np.ndarray, names: list[str] | None, fps: float,
                        yaw0: float,
                        length_scale: float | None = None,
                        time_scale: float | None = None,
-                       contact_height: float = DEFAULT_CONTACT_HEIGHT):
+                       contact_height: float = DEFAULT_CONTACT_HEIGHT,
+                       max_clearance: float = DEFAULT_MAX_CLEARANCE):
     """Human motion -> the 12 step channels (STEP_COLS order).
+
+    `joints` must already be in the gravity-aligned reference frame (see
+    `to_reference_frame`), so z is vertical and x, y horizontal.
 
     The channels are, per foot: the horizontal DISPLACEMENT from that foot's
     own start position, in the start heading frame; the swing clearance above
@@ -518,10 +683,23 @@ def retarget_full_body(joints: np.ndarray, names: list[str] | None, fps: float,
     # The threshold is RELATIVE to the foot's own height range: a fixed 3 cm
     # would swallow the start and end of every swing (a 12 cm swing is a third
     # of it), which blurs the schedule the env rewards against.
+    # The ground has to be tracked LOCALLY. One global floor does not work:
+    # the person walks UP a ramp (their whole body rises metres, so the
+    # "ground" is metres below where they actually are) and also squats
+    # (their pelvis drops while the feet stay put). A ROLLING MINIMUM over a
+    # fraction of a second finds the floor the foot is standing on right now,
+    # whatever the terrain is doing.
+    def local_ground(z: np.ndarray) -> np.ndarray:
+        w = max(1, int(0.4 * fps))
+        out = np.empty_like(z)
+        for i in range(len(z)):
+            out[i] = z[max(0, i - w + 1): i + 1].min()
+        return out
+
     def contact_of(foot):
         z = foot[:, 2]
-        ground = float(np.percentile(z, 10))
-        rng = float(z.max() - z.min())
+        ground = local_ground(z)
+        rng = float((z - ground).max())
         thr = min(max(0.05 * rng, 0.005), contact_height)
         state = np.zeros(len(z))
         planted = 0
@@ -529,16 +707,16 @@ def retarget_full_body(joints: np.ndarray, names: list[str] | None, fps: float,
             if planted:
                 # Release late: a foot that is lifting off stays loaded a
                 # little longer than one that is landing.
-                if z[i] > ground + 1.15 * thr:
+                if z[i] > ground[i] + 1.15 * thr:
                     planted = 0
             else:
-                if z[i] < ground + thr:
+                if z[i] < ground[i] + thr:
                     planted = 1
             state[i] = planted
-        return state
+        return state, local_ground
 
-    l_contact = contact_of(lf)
-    r_contact = contact_of(rf)
+    l_contact, l_ground = contact_of(lf)
+    r_contact, _ = contact_of(rf)
     # A duck cannot fly: never leave both feet off the ground.
     l_contact, r_contact = enforce_single_support(
         [l_contact, r_contact], np.stack([lf[:, 2], rf[:, 2]], axis=1))
@@ -619,10 +797,17 @@ def retarget_full_body(joints: np.ndarray, names: list[str] | None, fps: float,
     # track, and that is the swing height above the ground.
     def clearance(foot, contact):
         z = foot[:, 2]
-        ground = float(np.percentile(z, 10))
+        ground = local_ground(z)
         c = (z - ground) * length_scale
         c = c - c[0]                       # the env measures from the start height
         c = np.maximum(c, 0.0)
+        # A human's swing can be a metre up (a kick, a jump). Scaled down
+        # that is still far past what the duck can do: its own recorded
+        # motions lift a foot 16-18 mm, and the stepping reward taxes a
+        # lift beyond 50 mm. Past the cap the reference asks for something
+        # unreachable, so the reward can never be earned.
+        if max_clearance is not None:
+            c = np.minimum(c, max_clearance)
         c[contact >= 0.5] = 0.0             # planted -> on the ground
         return c
 
@@ -669,11 +854,15 @@ def check_limits(vals: np.ndarray, ik: DuckHeadIK) -> list[str]:
             continue
         k = ik.lo_names.index(c)
         lo, hi = ik.lo[k], ik.hi[k]
-        col = vals[:, i]
-        if col.max() > hi or col.min() < lo:
+        # The channel is an OFFSET from the standing pose, so the joint
+        # angle it asks for is HOME + offset -- comparing the offset with
+        # the joint's limit would flag everything.
+        joint = ik.q_home[k] + vals[:, i]
+        if joint.max() > hi or joint.min() < lo:
             problems.append(
-                f"{c}: range [{col.min():.3f}, {col.max():.3f}] leaves the "
-                f"joint limit [{lo:.3f}, {hi:.3f}]"
+                f"{c}: joint angle [{joint.min():.3f}, {joint.max():.3f}] "
+                f"(HOME {ik.q_home[k]:.3f} + offset) leaves the joint "
+                f"limit [{lo:.3f}, {hi:.3f}]"
             )
     return problems
 
@@ -731,10 +920,20 @@ def main(argv=None) -> int:
                     help="time scale (default: Froude, 1/sqrt(length_scale))")
     ap.add_argument("--contact-height", type=float, default=DEFAULT_CONTACT_HEIGHT,
                     help="a human foot within this of the ground counts as planted (m)")
+    ap.add_argument("--max-clearance", type=float, default=DEFAULT_MAX_CLEARANCE,
+                    help="cap on the swing clearance (m): the duck's own motions "
+                         "lift a foot 16-18 mm, so anything higher is unreachable")
+    ap.add_argument("--start-seconds", type=float, default=0.0,
+                    help="skip this much of the motion before retargeting")
+    ap.add_argument("--max-seconds", type=float, default=0.0,
+                    help="keep only this much of the motion (0 = the whole thing)")
+    ap.add_argument("--auto-window", type=float, default=0.0,
+                    help="take this many seconds from the most active stretch "
+                         "of the motion (most foot travel)")
     ap.add_argument("--dry-run", action="store_true", help="report only, write nothing")
     args = ap.parse_args(argv)
 
-    joints, fps, names = load_joints(args.joints, args.fps)
+    joints, fps, names, rot = load_joints(args.joints, args.fps)
     if args.joint_names is not None:
         names = json.loads(args.joint_names.read_text(encoding="utf-8"))
     elif names is None:
@@ -752,6 +951,12 @@ def main(argv=None) -> int:
         length_scale=args.length_scale,
         time_scale=args.time_scale,
         contact_height=args.contact_height,
+        max_clearance=args.max_clearance,
+        start_seconds=args.start_seconds,
+        max_seconds=args.max_seconds,
+        auto_window=args.auto_window,
+        rotations=rot[0] if rot else None,
+        rot_names=rot[1] if rot else None,
     )
 
     print(json.dumps(info, indent=2, ensure_ascii=False))

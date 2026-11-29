@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-# BVH joint names (CMU / most mocap exports) -> the retargeter's names.
+# BVH joint names (CMU / LAFAN1 / most mocap exports) -> the retargeter's names.
 BVH_ALIASES = {
     "Hips": "pelvis",
     "LeftUpLeg": "l_hip",
@@ -37,8 +37,8 @@ BVH_ALIASES = {
     "RightFoot": "r_foot",
     "LeftToeBase": "l_toe",
     "RightToeBase": "r_toe",
-    "LeftToeEnd": "l_toe",
-    "RightToeEnd": "r_toe",
+    "LeftToe": "l_toe",
+    "RightToe": "r_toe",
     "LeftEye": "l_eye",
     "RightEye": "r_eye",
 }
@@ -46,6 +46,11 @@ BVH_ALIASES = {
 # The channels a joint can have, and how many numbers each takes.
 _CHANNEL_N = {"Xposition": 1, "Yposition": 1, "Zposition": 1,
               "Xrotation": 1, "Yrotation": 1, "Zrotation": 1}
+
+# How far the head sits above the pelvis on a ~1.75 m human, in metres.
+# Used to detect a file whose units are centimetres (CMU's ASF/AMC and
+# LAFAN1's BVH are both in centimetres).
+HUMAN_PELVIS_TO_HEAD = 0.52
 
 
 class _Joint:
@@ -108,7 +113,22 @@ def _parse_hierarchy(lines, i):
             child, i = _parse_hierarchy(lines, i)
             children.append(child)
         elif s.startswith("End"):
+            # A leaf bone ends with "End Site" followed by its own
+            #   { OFFSET 0 0 0 }
+            # block. Skip that block whole: reading its OFFSET as the
+            # joint's own would zero the leaf's offset, and eating its
+            # closing brace would mis-nest the whole hierarchy.
             i += 1
+            if i < len(lines) and lines[i].strip().startswith("{"):
+                depth = 1
+                i += 1
+                while i < len(lines) and depth > 0:
+                    t = lines[i].strip()
+                    if t.startswith("{"):
+                        depth += 1
+                    elif t.startswith("}"):
+                        depth -= 1
+                    i += 1
         else:
             i += 1
     joint = _Joint(name, offset, channels, None)
@@ -116,13 +136,19 @@ def _parse_hierarchy(lines, i):
     return joint, i
 
 
-def load_bvh(path: str | Path):
+def load_bvh(path: str | Path, scale: float | None = None):
     """Parse a BVH file.
 
     Returns (positions (N, J, 3), rotations (N, J, 3, 3), fps, names).
 
     `names` is the list of joint names in column order, translated through
     BVH_ALIASES where possible (so "Hips" becomes "pelvis").
+
+    `scale`: multiply the positions by this. Left as None, the unit is
+    detected from the skeleton -- a file whose pelvis-to-head distance is
+    more than a few metres is in centimetres (CMU's ASF/AMC and LAFAN1's
+    BVH both are) and is rescaled to a ~1.75 m human. That matters: the
+    retargeter's length scale is computed from the human's leg length.
     """
     p = Path(path)
     text = p.read_text(encoding="utf-8", errors="replace")
@@ -186,8 +212,12 @@ def load_bvh(path: str | Path):
         world = {}
         for j in order:
             # The joint's own OFFSET, then its channels, in the parent's frame.
+            # A joint with POSITION channels (only the root has them) takes
+            # its position from those channels, which are absolute -- adding
+            # the rest OFFSET on top would double-count it.
             local = np.eye(4)
-            local[:3, 3] = j.offset
+            if not any(ch.endswith("position") for ch in j.channels):
+                local[:3, 3] = j.offset
             p = 0
             for ch in j.channels:
                 v = row[offsets[idx[j.name]] + p]
@@ -206,4 +236,33 @@ def load_bvh(path: str | Path):
             pos[f, idx[j.name]] = W[:3, 3]
 
     fps = 1.0 / frame_time if frame_time else 30.0
+
+    if scale is None:
+        scale = detect_scale(pos, names)
+    if scale != 1.0:
+        pos = pos * scale
     return pos, rot, fps, names
+
+
+def detect_scale(joints: np.ndarray, names: list[str]) -> float:
+    """Work out the file's unit from the skeleton's own proportions.
+
+    The distance from the pelvis to the head is fixed by the skeleton, not
+    by the pose, so its 90th percentile over the motion is a stable
+    measure. Rescaling it to a human's value normalises centimetre files
+    to metres, whatever the source.
+    """
+    try:
+        p = names.index("pelvis")
+        h = names.index("head")
+    except ValueError:
+        return 1.0
+    d = np.linalg.norm(joints[:, h] - joints[:, p], axis=1)
+    ref = float(np.percentile(d, 90))
+    if ref <= 1e-6:
+        return 1.0
+    s = HUMAN_PELVIS_TO_HEAD / ref
+    # Only accept a scale that looks like a unit conversion, not a broken file.
+    if 0.2 <= s <= 5.0:
+        return 1.0
+    return s
