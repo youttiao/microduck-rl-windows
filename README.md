@@ -86,6 +86,8 @@ tools/
 ├── duck_head_ik.py          头部姿态 → 4 个颈部关节角（对着真 MJCF 数值求解，不是手推公式）
 ├── make_motion_library.py   批量：目录 → 一堆 CSV + 自动注册成新任务
 ├── build_lafan1_library.py  LAFAN1 片段 → 动作库（输出到数据目录，**不进 git**）
+├── build_cmu_library.py     CMU 片段 → 动作库（**可以公开分享**）
+├── asf_amc.py               CMU 的 ASF/AMC → 关节位置 + 关节旋转（CMU 不发 BVH 了）
 ├── install_motions.py       把动作库装进训练仓：复制 CSV + 注册任务（幂等）
 ├── soma_to_motionlib.py     NVIDIA SOMA 的 CSV → 同一格式（根旋转读法自动标定）
 ├── bvh.py                   BVH 解析（CMU Mocap / LAFAN1 的格式）：层级 + 正向运动学
@@ -105,11 +107,17 @@ uv run python tools/make_motion_library.py --src motions/ --full-body --register
 # 1c) 从 NVIDIA SOMA 的输出转过来
 uv run python tools/soma_to_motionlib.py --csv soma.csv --out out.csv --full-body
 
-# 1d) 真实数据集（LAFAN1，77 个 BVH）→ 11 个动作
+# 1d) 真实数据集（LAFAN1，77 个 BVH）→ 11 个动作（**只能本地用**）
 uv run python tools/build_lafan1_library.py --src D:/duck/data/lafan1_basic `
     --out D:/duck/data/retargeted/lafan1
 uv run python tools/install_motions.py --src D:/duck/data/retargeted/lafan1 `
     --repo <repo>
+
+# 1e) 真实数据集（CMU，free for all uses）→ 动作库（**可以公开分享**）
+uv run python tools/build_cmu_library.py --src D:/duck/data/cmu_raw `
+    --out D:/duck/data/retargeted/cmu
+uv run python tools/install_motions.py --src D:/duck/data/retargeted/cmu `
+    --repo <repo> --note "retargeted from CMU Graphics Lab mocap (free for all uses)"
 
 # 2) 训练（每个动作一个任务）
 uv run train Mjlab-Expressive-MyMotion-MicroDuck --env.scene.num-envs 4096
@@ -119,7 +127,7 @@ uv run scripts/export.py Mjlab-Expressive-MyMotion-MicroDuck --checkpoint-file <
 sudo robotctl policy add my-motion <user>/microduck-my-motion
 ```
 
-> ⚠️ **许可：重定向出来的 CSV 不进仓库。** LAFAN1 是 **CC BY-NC-ND 4.0**，ND 条款禁止分发"修改后的材料"——把 BVH 重定向成鸭子动作就是修改后的材料。**工具链**可以公开（是你自己写的代码），**本地训练**没问题，但那些 CSV **不能进任何公开仓库**。所以仓库里只放 `install_motions.py`：朋友在自己机器上跑一遍就得到同样的动作库。细节见 [`docs/人体动作迁移.md`](docs/人体动作迁移.md) 第五节。
+> ⚠️ **许可：重定向出来的 CSV 分两种。** LAFAN1 是 **CC BY-NC-ND 4.0**，ND 条款禁止分发"修改后的材料"——把 BVH 重定向成鸭子动作就是修改后的材料。所以 **LAFAN1 的 CSV 只在本地用**（仓库里只放 `install_motions.py`，朋友在自己机器上跑一遍就得到同样的动作库）。CMU 则是 **"free for all uses"**，它派生出来的 14 个动作**已经进 `youttiao/microduck_rl` 了**，可以直接拿去训练和分享。细节见 [`docs/人体动作迁移.md`](docs/人体动作迁移.md) 第五节和第十三节。
 
 **已经在本机端到端验证**（两条路都通了，训练用 GPU 跑的冒烟测试）：
 - **A 自建重定向**：人体动作 → 重定向 → 注册 → `DemoSway` / `DemoWalk` 出现 → 训练退出码 0 → 导出 ONNX，**图结构与官方策略逐节点一致**
@@ -127,7 +135,10 @@ sudo robotctl policy add my-motion <user>/microduck-my-motion
 
 重定向精度：躯干通道 ≤0.11°、头部姿态 0.001°、高度 0.016 mm（地面真值测试）。
 
-**真实数据集（LAFAN1）已经接进来了**：11 个片段重定向完，头部残差 0.000°–1.6°（均值），抬脚高度落在鸭子真实工作空间内，生成的 CSV 和上游自己的 29 列格式完全一致、用上游的真实加载路径读得通。中间踩到的四个坑（**BVH 轴约定要靠数据拟合、截窗口要连 FK 旋转一起截、头部 IK 会卡在局部极小值、参考值会超出机器人的工作空间**）都写在 [`docs/人体动作迁移.md`](docs/人体动作迁移.md) 第十二节。
+**真实数据集已经接进来两个了**：
+
+- **LAFAN1**（77 个 BVH → 11 个动作）：头部残差 0.000°–1.6°（均值），抬脚高度落在鸭子真实工作空间内，生成的 CSV 和上游自己的 29 列格式完全一致、用上游的真实加载路径读得通。中间踩到的四个坑（**BVH 轴约定要靠数据拟合、截窗口要连 FK 旋转一起截、头部 IK 会卡在局部极小值、参考值会超出机器人的工作空间**）都写在 [`docs/人体动作迁移.md`](docs/人体动作迁移.md) 第十二节。
+- **CMU**（ASF/AMC → 14 个动作）：CMU 明确写着 "free for all uses"，所以这批**可以公开分享**，已经进 `youttiao/microduck_rl` 并注册成 28 个任务。CMU 不发 BVH 了，所以新写了一个 ASF/AMC 读取器，尺度和骨盆都是**从骨架量出来的**而不是从文件里读的。详见同一篇文档的第十三节。
 
 > **完整训练（7000 iters @ 4096 envs）没有跑** —— 按你的要求不再用显卡训练。上面的冒烟测试是之前跑过的（5 iters / 64 envs，退出码 0），说明环境是通的；真要训的时候直接 `.\setup\train.ps1 train <TASK_ID> 4096` 就行。CPU 侧（重定向、测试、导出）全部照常可用。
 
