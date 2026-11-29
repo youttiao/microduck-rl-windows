@@ -35,6 +35,11 @@ END = "    # --- end retargeted human motions ---"
 
 _SAFE = re.compile(r"[^A-Za-z0-9]+")
 
+# The repo this tool lives in: <repo>/scripts/retarget/ -> <repo>. Falls back
+# to the current directory when the tool sits in a standalone tools/ folder.
+_HERE = Path(__file__).resolve().parent
+REPO = _HERE.parent.parent if (_HERE.parent.parent / "src").is_dir() else Path.cwd()
+
 
 def task_name(stem: str) -> str:
     """The motion's name as it appears in a task id."""
@@ -61,7 +66,7 @@ def main(argv=None) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--src", required=True, type=Path,
                     help="the directory of retargeted CSVs")
-    ap.add_argument("--repo", type=Path, default=Path.cwd(),
+    ap.add_argument("--repo", type=Path, default=REPO,
                     help="the microduck_rl checkout")
     ap.add_argument("--note", default="retargeted from human motion")
     ap.add_argument("--dry-run", action="store_true")
