@@ -5,8 +5,9 @@
 #
 # 做这几件事:
 #   1. 检查/安装 Git、Python 3.12、uv
-#   2. clone 上游两个仓库 (microduck_rl / microduck_challenges)
-#   3. 打上本仓库的 Windows CUDA 路由补丁
+#   2. clone 两个仓库 (microduck_rl 走我们的 fork / microduck_challenges 走上游)
+#   3. 给 microduck_challenges 打上本仓库的 Windows CUDA 路由补丁
+#      (microduck_rl 的 fork 里已经有了 —— 补丁是多余的, 打了反而会把新代码覆盖掉)
 #   4. uv sync 建 venv (microduck_rl + microduck_challenges)
 #   5. 从 HuggingFace 拉官方 ONNX 策略和训练包
 #   6. 跑一次环境自检
@@ -80,7 +81,10 @@ function Clone-Repo($name, $url, $branch) {
     return $dest
 }
 
-$rl = Clone-Repo "microduck_rl" "https://github.com/pollen-robotics/microduck_rl.git" "develop"
+# 我们的 fork: develop 分支 = 上游 + Windows CUDA 路由 + 表达性/踏步环境 + 发布流水线。
+# 上游的 clone 不能用 —— patches/ 里那份 microduck_rl 补丁已经全部并进 fork 了, 打了反而
+# 会把整份 expressive_motions.py 覆盖回旧版本 (相位周期、收腿门都是旧的那套)。
+$rl = Clone-Repo "microduck_rl" "https://github.com/youttiao/microduck_rl.git" "develop"
 $ch = $null
 if (-not $SkipChallenges) {
     $ch = Clone-Repo "microduck_challenges" "https://github.com/pollen-robotics/microduck-challenges.git" "main"
@@ -100,8 +104,8 @@ function Apply-Patch($repo, $patchFile, $label) {
     }
     Pop-Location
 }
-Apply-Patch $rl (Join-Path $Patches "0001-microduck_rl-windows-cu128.patch")      "microduck_rl"
-if ($ch) { Apply-Patch $ch (Join-Path $Patches "0001-microduck_challenges-windows-cu128.patch") "microduck_challenges" }
+# microduck_rl: 不打补丁 —— fork 里已经有了。
+if ($ch) { Apply-Patch $ch (Join-Path $Patches "microduck_challenges-windows-cu128.patch") "microduck_challenges" }
 
 # ---------------------------------------------------------------- 4. venv
 Step 4 "建 venv 并装依赖 (会下 ~4GB, 第一次比较久)"

@@ -57,7 +57,14 @@ cd microduck-rl-workspace
 .\scripts\bootstrap.ps1
 ```
 
-`bootstrap.ps1` 会 clone 上游两个仓库 → 打上 Windows 补丁 → 建 venv 装依赖 → 从 HuggingFace 拉官方策略和训练包 → 跑一次自检。第一次要下约 4 GB。
+`bootstrap.ps1` 会 clone 两个仓库（**`microduck_rl` 走我们的 fork** `youttiao/microduck_rl`，
+`develop` 分支 = 上游 + Windows CUDA 路由 + 表达性/踏步环境 + 发布流水线；
+`microduck_challenges` 走上游）→ 给 challenges 打上 Windows 补丁 → 建 venv 装依赖 →
+从 HuggingFace 拉官方策略和训练包 → 跑一次自检。第一次要下约 4 GB。
+
+> `patches/microduck_rl-windows-and-expressive.patch` 里那份补丁**已经全部并进 fork 了**，
+> 不要再往 fork 上打 —— 它是整份文件，会把 `expressive_motions.py` 覆盖回旧版本
+> （相位周期、收腿门都是旧的那套）。那份补丁留着是为了**提给上游**用的。
 
 想装到别的盘：`.scripts\bootstrap.ps1 -Root E:\duck`
 
