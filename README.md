@@ -75,6 +75,7 @@ cd microduck-rl-workspace
 | 文档 | 内容 |
 |---|---|
 | **[`docs/工具链总览.md`](docs/工具链总览.md)** | **先读这个。** 从机器人本体 → Rust 运行时 → ONNX 契约 → 训练栈 → 仿真层 → 资产分发，一层层讲清楚这套东西怎么串起来的 |
+| **[`docs/macOS训练环境.md`](docs/macOS训练环境.md)** | **在 Mac（Apple Silicon）上继续做。** 哪些能原样迁过来、哪些只能降级跑、三个网络坑、以及"Mac 当创作台 / GPU 机当训练机"的分工 |
 | **[`docs/人体动作迁移.md`](docs/人体动作迁移.md)** | **把人体动作库迁到鸭子**：上游已有的（未合并的）动作跟踪环境、人体→鸭子的重定向器、动作库选型的许可问题、"一个动作一个策略再堆起来"怎么做 |
 | [`docs/Windows训练环境.md`](docs/Windows训练环境.md) | Windows 上的 5 个坑、原理、修复，以及哪些功能确实不可用 |
 | [`docs/训练避坑清单.md`](docs/训练避坑清单.md) | 从上游 `AGENTS.md` 提炼的中文避坑清单（奖励函数符号约定、curriculum、warm-start…）**改奖励函数前必读** |
@@ -180,6 +181,29 @@ sudo robotctl policy add my-motion <user>/microduck-my-motion
 ```powershell
 D:\duck\repos\microduck_rl\.venv\Scripts\python.exe -I .\setup\check_env.py
 ```
+
+### 🍎 在 macOS（Apple Silicon）上
+
+同一套栈在 Mac 上**能跑**（mjlab 官方就把 `darwin/arm64` 列进支持环境），
+但只能走 CPU 后端。详见 [`docs/macOS训练环境.md`](docs/macOS训练环境.md)。
+
+```bash
+./setup/bootstrap.sh                       # 一键搭建（从阿里云镜像装，不动 uv.lock）
+
+cd ~/100-Vibe/microduck/microduck_rl
+export CUDA_VISIBLE_DEVICES=""             # ← 必须，否则 select_gpus 越界
+export WANDB_MODE=disabled                 # 本机没 wandb 登录时
+
+uv run --no-sync list-envs                 # 91 个 MicroDuck 任务
+uv run --no-sync train <TASK_ID> --env.scene.num-envs 64 --agent.max_iterations 5  # 冒烟测试
+uv run --no-sync train <TASK_ID> --env.scene.num-envs 256   # 过夜训练（1000 iters ≈ 10 h）
+
+uv run --no-sync python -I ../microduck-rl-windows/setup/check_env_mac.py \
+    --onnx ../data/hf/microduck-policies/alpha_walking.onnx     # 环境自检
+```
+
+> 实测：回归测试 **393 passed / 1 skipped / 0 failed**；重定向工具链三个测试全过；
+> 4096 envs 的正式训练在 Mac 上要 6.4 天，**放 GPU 机**。
 
 ---
 
