@@ -1,0 +1,42 @@
+{
+  "800": {
+    "best_mean_mm": 175.8,
+    "worst_mean_mm": 159.5,
+    "right_stance_mean_mm": 175.8,
+    "left_stance_mean_mm": 159.5,
+    "right_max_mm": 178.7,
+    "left_max_mm": 174.2
+  },
+  "1800": {
+    "best_mean_mm": 157.7,
+    "worst_mean_mm": 154.8,
+    "right_stance_mean_mm": 157.7,
+    "left_stance_mean_mm": 154.8,
+    "right_max_mm": 160.5,
+    "left_max_mm": 171.0
+  },
+  "2800": {
+    "best_mean_mm": 162.4,
+    "worst_mean_mm": 9.0,
+    "right_stance_mean_mm": 162.4,
+    "left_stance_mean_mm": 9.0,
+    "right_max_mm": 169.5,
+    "left_max_mm": 169.6
+  },
+  "3600": {
+    "best_mean_mm": 162.9,
+    "worst_mean_mm": 11.9,
+    "right_stance_mean_mm": 162.9,
+    "left_stance_mean_mm": 11.9,
+    "right_max_mm": 169.7,
+    "left_max_mm": 169.6
+  },
+  "4499": {
+    "best_mean_mm": 158.6,
+    "worst_mean_mm": 9.8,
+    "right_stance_mean_mm": 158.6,
+    "left_stance_mean_mm": 9.8,
+    "right_max_mm": 163.0,
+    "left_max_mm": 169.5
+  }
+}

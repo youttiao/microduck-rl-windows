@@ -1,0 +1,44 @@
+{
+  "run_dir": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_13-08-47_flamingocyclehard_flat_hd1910",
+  "points": {
+    "2800": {
+      "best_mean_mm": 165.4,
+      "worst_mean_mm": 163.0,
+      "right_stance_mean_mm": 163.0,
+      "left_stance_mean_mm": 165.4,
+      "right_rel_mean_mm": 163.6,
+      "left_rel_mean_mm": 165.7,
+      "right_max_mm": 170.7,
+      "left_max_mm": 178.9,
+      "run_dir": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_13-08-47_flamingocyclehard_flat_hd1910",
+      "checkpoint": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_13-08-47_flamingocyclehard_flat_hd1910\\model_2800.pt",
+      "measured_at": "2026-12-08T14:20:50"
+    },
+    "3600": {
+      "best_mean_mm": 169.4,
+      "worst_mean_mm": 163.3,
+      "right_stance_mean_mm": 163.3,
+      "left_stance_mean_mm": 169.4,
+      "right_rel_mean_mm": 163.9,
+      "left_rel_mean_mm": 169.8,
+      "right_max_mm": 171.5,
+      "left_max_mm": 177.0,
+      "run_dir": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_13-08-47_flamingocyclehard_flat_hd1910",
+      "checkpoint": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_13-08-47_flamingocyclehard_flat_hd1910\\model_3600.pt",
+      "measured_at": "2026-12-08T15:40:52"
+    },
+    "4499": {
+      "best_mean_mm": 175.3,
+      "worst_mean_mm": 153.8,
+      "right_stance_mean_mm": 153.8,
+      "left_stance_mean_mm": 175.3,
+      "right_rel_mean_mm": 154.4,
+      "left_rel_mean_mm": 175.7,
+      "right_max_mm": 157.2,
+      "left_max_mm": 184.3,
+      "run_dir": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_13-08-47_flamingocyclehard_flat_hd1910",
+      "checkpoint": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_13-08-47_flamingocyclehard_flat_hd1910\\model_4499.pt",
+      "measured_at": "2026-12-08T16:20:51"
+    }
+  }
+}

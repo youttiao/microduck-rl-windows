@@ -81,6 +81,7 @@ cd microduck-rl-workspace
 | [`docs/训练避坑清单.md`](docs/训练避坑清单.md) | 从上游 `AGENTS.md` 提炼的中文避坑清单（奖励函数符号约定、curriculum、warm-start…）**改奖励函数前必读** |
 | [`docs/社区资源调研.md`](docs/社区资源调研.md) | **688 个 microduck 仓库**的分类调研：可下载的社区策略、其它仿真器移植、硬件复刻、ROS/导航集成 |
 | [`docs/community-policies.json`](docs/community-policies.json) | 45 条社区策略的机器可读清单（18 个 GitHub 源码仓 + 27 个 HF 可部署策略） |
+| **[`docs/night/夜间训练流水线.md`](docs/night/夜间训练流水线.md)** | **换舵机那一夜跑通的流水线**：两把尺子（站姿 hold / 随机命令长采样）、发布闸门与噪声余量、站点「训练中」板块、计划任务，以及三个「不报错但安静量错东西」的坑 |
 
 ---
 
@@ -276,24 +277,33 @@ microduck-rl-workspace/
 │   ├── Windows训练环境.md        # Windows 上的坑与修法
 │   ├── 训练避坑清单.md           # 上游 AGENTS.md 的中文提炼
 │   ├── 社区资源调研.md           # 688 个仓库的分类调研
-│   └── community-policies.json   # 45 条社区策略清单
+│   ├── community-policies.json   # 45 条社区策略清单
+│   └── night/                   # 夜间训练流水线（2026-12-08 HD-1910 那一夜）
+│       ├── 夜间训练流水线.md      # 两把尺子、发布闸门、计划任务、三个坑
+│       ├── 收工报告_2026-12-08.md # 当天的完整收工报告
+│       └── data/                # hold / 长采样的原始 JSON 与阶梯历史
 ├── setup/
 │   ├── env.ps1                  # 配置 PATH
 │   ├── train.ps1                # 训练/冒烟/导出/回放 封装
 │   ├── challenges.ps1           # 竞技场挑战环境封装
 │   ├── check_env.py             # 环境自检
-│   └── fetch_hf_assets.ps1      # 拉官方策略和训练包
+│   ├── fetch_hf_assets.ps1      # 拉官方策略和训练包
+│   └── night/                   # 夜间流水线：计划任务包装器、队列脚本
 ├── tools/                       # 人体动作 → 鸭子的重定向
 │   ├── retarget_human.py
 │   ├── duck_head_ik.py
 │   ├── make_motion_library.py
-│   └── test_retarget.py
+│   ├── test_retarget.py
+│   └── night/                   # 夜间报告、发布计划、快照
 ├── scripts/
-│   └── bootstrap.ps1            # 一键搭建
+│   ├── bootstrap.ps1            # 一键搭建
+│   └── night/                   # 夜间流水线本体：量站姿、量长采样、收尾发布、训练中预览
 └── patches/
     ├── microduck_rl-windows-and-expressive.patch
     └── microduck_challenges-windows-cu128.patch
 ```
+
+`night/` 三个目录是 2026-12-08 那一夜在 Windows 上实际跑过的脚本快照（`scripts/night` = 流水线本体，`tools/night` = 报告与发布工具，`setup/night` = 计划任务与队列）。它们里写死了一台机器的路径（`D:\duck\...`），换机器要先改路径。用法见 [`docs/night/夜间训练流水线.md`](docs/night/夜间训练流水线.md)。
 
 `patches/` 里的两个 patch 是**可以直接提给上游的** —— 它们不只修好了 Windows，还把上游那条"x86_64 必须留在 PyPI"写死的测试断言改成了表达真实意图。
 

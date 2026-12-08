@@ -1,0 +1,11 @@
+{
+  "Hips": "trunk_base",
+  "Chest": "neck",
+  "Head": "jaw_soft",
+  "LeftLeg": "hip_l",
+  "LeftShin": "leg",
+  "LeftFoot": "ankle_left",
+  "RightLeg": "hip_l_2",
+  "RightShin": "leg_2",
+  "RightFoot": "ankle_right"
+}

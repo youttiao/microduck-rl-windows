@@ -1,0 +1,32 @@
+{
+  "label": "v2 it4499",
+  "task": "Mjlab-FlamingoCycleHard-Flat-MicroDuck-HD1910",
+  "onnx": "D:\\duck\\logs\\night\\onnx\\traj\\v2-ramp-it4499.onnx",
+  "instrument": "脚本化命令（双脚着地起步，命令点名要站哪一侧）+ 接触传感器 + 相对离地高度",
+  "sides": {
+    "right_stance": {
+      "frames": 54,
+      "swing_foot": "left",
+      "stance_foot": "right",
+      "mean_swing_clearance_mm": 154.4,
+      "max_swing_clearance_mm": 157.8,
+      "min_swing_clearance_mm": 133.2,
+      "swing_down_frac": 0.0,
+      "stance_down_frac": 1.0,
+      "mean_roll_deg": 25.2
+    },
+    "left_stance": {
+      "frames": 54,
+      "swing_foot": "right",
+      "stance_foot": "left",
+      "mean_swing_clearance_mm": 175.7,
+      "max_swing_clearance_mm": 184.9,
+      "min_swing_clearance_mm": 59.3,
+      "swing_down_frac": 0.0,
+      "stance_down_frac": 0.981,
+      "mean_roll_deg": -26.3
+    }
+  },
+  "best_mean_clearance_mm": 175.7,
+  "worst_mean_clearance_mm": 154.4
+}

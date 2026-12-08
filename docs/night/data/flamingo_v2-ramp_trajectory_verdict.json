@@ -1,0 +1,366 @@
+{
+  "300": {
+    "correct_single_support_pct": 83.5,
+    "both_down_while_asked_pct": 14.2,
+    "wrong_foot_down_pct": 2.2,
+    "fall_rate_per_1000_steps": 0.2,
+    "trunk_tilt_deg_mean": 16.8,
+    "one_foot_frames_neither_down_pct": 0.2,
+    "per_side": {
+      "right_stance": {
+        "correct_single_support_pct": 73.3,
+        "mean_swing_clearance_mm": 56.6,
+        "max_swing_clearance_mm": 147.0,
+        "never_left_ground_pct": 26.3
+      },
+      "left_stance": {
+        "correct_single_support_pct": 90.7,
+        "mean_swing_clearance_mm": 74.2,
+        "max_swing_clearance_mm": 172.3,
+        "never_left_ground_pct": 9.3
+      }
+    },
+    "best_mean_mm": 74.2,
+    "worst_mean_mm": 56.6,
+    "iteration": 300,
+    "checkpoint": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_10-29-15_flamingocyclehard_flat_hd1910\\model_300.pt",
+    "onnx": "D:\\duck\\logs\\night\\onnx\\traj\\v2-ramp-it300.onnx",
+    "seconds": 120.0
+  },
+  "600": {
+    "correct_single_support_pct": 89.2,
+    "both_down_while_asked_pct": 6.8,
+    "wrong_foot_down_pct": 2.6,
+    "fall_rate_per_1000_steps": 0.3,
+    "trunk_tilt_deg_mean": 14.7,
+    "one_foot_frames_neither_down_pct": 1.4,
+    "per_side": {
+      "right_stance": {
+        "correct_single_support_pct": 75.1,
+        "mean_swing_clearance_mm": 93.7,
+        "max_swing_clearance_mm": 193.3,
+        "never_left_ground_pct": 18.9
+      },
+      "left_stance": {
+        "correct_single_support_pct": 93.0,
+        "mean_swing_clearance_mm": 156.8,
+        "max_swing_clearance_mm": 193.6,
+        "never_left_ground_pct": 6.8
+      }
+    },
+    "best_mean_mm": 156.8,
+    "worst_mean_mm": 93.7,
+    "iteration": 600,
+    "checkpoint": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_10-29-15_flamingocyclehard_flat_hd1910\\model_600.pt",
+    "onnx": "D:\\duck\\logs\\night\\onnx\\traj\\v2-ramp-it600.onnx",
+    "seconds": 120.0
+  },
+  "1000": {
+    "correct_single_support_pct": 89.1,
+    "both_down_while_asked_pct": 5.1,
+    "wrong_foot_down_pct": 2.5,
+    "fall_rate_per_1000_steps": 0.8,
+    "trunk_tilt_deg_mean": 19.1,
+    "one_foot_frames_neither_down_pct": 3.2,
+    "per_side": {
+      "right_stance": {
+        "correct_single_support_pct": 83.7,
+        "mean_swing_clearance_mm": 135.6,
+        "max_swing_clearance_mm": 201.5,
+        "never_left_ground_pct": 10.2
+      },
+      "left_stance": {
+        "correct_single_support_pct": 93.4,
+        "mean_swing_clearance_mm": 161.2,
+        "max_swing_clearance_mm": 195.0,
+        "never_left_ground_pct": 5.6
+      }
+    },
+    "best_mean_mm": 161.2,
+    "worst_mean_mm": 135.6,
+    "iteration": 1000,
+    "checkpoint": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_10-29-15_flamingocyclehard_flat_hd1910\\model_1000.pt",
+    "onnx": "D:\\duck\\logs\\night\\onnx\\traj\\v2-ramp-it1000.onnx",
+    "seconds": 120.0
+  },
+  "700": {
+    "correct_single_support_pct": 95.2,
+    "both_down_while_asked_pct": 4.0,
+    "wrong_foot_down_pct": 0.6,
+    "fall_rate_per_1000_steps": 0.2,
+    "trunk_tilt_deg_mean": 19.6,
+    "one_foot_frames_neither_down_pct": 0.2,
+    "per_side": {
+      "right_stance": {
+        "correct_single_support_pct": 94.5,
+        "mean_swing_clearance_mm": 170.0,
+        "max_swing_clearance_mm": 193.5,
+        "never_left_ground_pct": 5.2
+      },
+      "left_stance": {
+        "correct_single_support_pct": 96.7,
+        "mean_swing_clearance_mm": 170.2,
+        "max_swing_clearance_mm": 191.4,
+        "never_left_ground_pct": 3.3
+      }
+    },
+    "best_mean_mm": 170.2,
+    "worst_mean_mm": 170.0,
+    "iteration": 700,
+    "checkpoint": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_10-29-15_flamingocyclehard_flat_hd1910\\model_700.pt",
+    "onnx": "D:\\duck\\logs\\night\\onnx\\traj\\v2-ramp-it700.onnx",
+    "seconds": 120.0
+  },
+  "800": {
+    "correct_single_support_pct": 90.2,
+    "both_down_while_asked_pct": 3.5,
+    "wrong_foot_down_pct": 2.5,
+    "fall_rate_per_1000_steps": 0.3,
+    "trunk_tilt_deg_mean": 21.6,
+    "one_foot_frames_neither_down_pct": 3.7,
+    "per_side": {
+      "right_stance": {
+        "correct_single_support_pct": 87.7,
+        "mean_swing_clearance_mm": 146.3,
+        "max_swing_clearance_mm": 194.2,
+        "never_left_ground_pct": 7.1
+      },
+      "left_stance": {
+        "correct_single_support_pct": 95.9,
+        "mean_swing_clearance_mm": 163.7,
+        "max_swing_clearance_mm": 186.3,
+        "never_left_ground_pct": 3.7
+      }
+    },
+    "best_mean_mm": 163.7,
+    "worst_mean_mm": 146.3,
+    "iteration": 800,
+    "checkpoint": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_10-29-15_flamingocyclehard_flat_hd1910\\model_800.pt",
+    "onnx": "D:\\duck\\logs\\night\\onnx\\traj\\v2-ramp-it800.onnx",
+    "seconds": 120.0
+  },
+  "1500": {
+    "correct_single_support_pct": 92.8,
+    "both_down_while_asked_pct": 4.9,
+    "wrong_foot_down_pct": 1.0,
+    "fall_rate_per_1000_steps": 0.2,
+    "trunk_tilt_deg_mean": 17.1,
+    "one_foot_frames_neither_down_pct": 1.4,
+    "per_side": {
+      "right_stance": {
+        "correct_single_support_pct": 92.8,
+        "mean_swing_clearance_mm": 147.9,
+        "max_swing_clearance_mm": 190.0,
+        "never_left_ground_pct": 5.3
+      },
+      "left_stance": {
+        "correct_single_support_pct": 92.7,
+        "mean_swing_clearance_mm": 148.9,
+        "max_swing_clearance_mm": 173.9,
+        "never_left_ground_pct": 6.9
+      }
+    },
+    "best_mean_mm": 148.9,
+    "worst_mean_mm": 147.9,
+    "iteration": 1500,
+    "checkpoint": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_10-29-15_flamingocyclehard_flat_hd1910\\model_1500.pt",
+    "onnx": "D:\\duck\\logs\\night\\onnx\\traj\\v2-ramp-it1500.onnx",
+    "seconds": 120.0
+  },
+  "1800": {
+    "correct_single_support_pct": 93.4,
+    "both_down_while_asked_pct": 4.4,
+    "wrong_foot_down_pct": 0.7,
+    "fall_rate_per_1000_steps": 0.0,
+    "trunk_tilt_deg_mean": 18.4,
+    "one_foot_frames_neither_down_pct": 1.5,
+    "per_side": {
+      "right_stance": {
+        "correct_single_support_pct": 93.0,
+        "mean_swing_clearance_mm": 145.6,
+        "max_swing_clearance_mm": 192.7,
+        "never_left_ground_pct": 5.2
+      },
+      "left_stance": {
+        "correct_single_support_pct": 95.4,
+        "mean_swing_clearance_mm": 154.9,
+        "max_swing_clearance_mm": 168.9,
+        "never_left_ground_pct": 4.4
+      }
+    },
+    "best_mean_mm": 154.9,
+    "worst_mean_mm": 145.6,
+    "iteration": 1800,
+    "checkpoint": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_10-29-15_flamingocyclehard_flat_hd1910\\model_1800.pt",
+    "onnx": "D:\\duck\\logs\\night\\onnx\\traj\\v2-ramp-it1800.onnx",
+    "seconds": 120.0
+  },
+  "1900": {
+    "correct_single_support_pct": 94.0,
+    "both_down_while_asked_pct": 4.4,
+    "wrong_foot_down_pct": 0.6,
+    "fall_rate_per_1000_steps": 0.0,
+    "trunk_tilt_deg_mean": 18.4,
+    "one_foot_frames_neither_down_pct": 1.0,
+    "per_side": {
+      "right_stance": {
+        "correct_single_support_pct": 93.8,
+        "mean_swing_clearance_mm": 149.4,
+        "max_swing_clearance_mm": 181.3,
+        "never_left_ground_pct": 5.0
+      },
+      "left_stance": {
+        "correct_single_support_pct": 95.0,
+        "mean_swing_clearance_mm": 152.3,
+        "max_swing_clearance_mm": 168.9,
+        "never_left_ground_pct": 5.0
+      }
+    },
+    "best_mean_mm": 152.3,
+    "worst_mean_mm": 149.4,
+    "iteration": 1900,
+    "checkpoint": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_13-08-47_flamingocyclehard_flat_hd1910\\model_1900.pt",
+    "onnx": "D:\\duck\\logs\\night\\onnx\\traj\\v2-ramp-it1900.onnx",
+    "seconds": 120.0
+  },
+  "2400": {
+    "correct_single_support_pct": 91.6,
+    "both_down_while_asked_pct": 5.0,
+    "wrong_foot_down_pct": 1.3,
+    "fall_rate_per_1000_steps": 0.0,
+    "trunk_tilt_deg_mean": 18.5,
+    "one_foot_frames_neither_down_pct": 2.1,
+    "per_side": {
+      "right_stance": {
+        "correct_single_support_pct": 90.5,
+        "mean_swing_clearance_mm": 142.9,
+        "max_swing_clearance_mm": 186.0,
+        "never_left_ground_pct": 6.8
+      },
+      "left_stance": {
+        "correct_single_support_pct": 96.0,
+        "mean_swing_clearance_mm": 157.2,
+        "max_swing_clearance_mm": 174.3,
+        "never_left_ground_pct": 4.0
+      }
+    },
+    "best_mean_mm": 157.2,
+    "worst_mean_mm": 142.9,
+    "iteration": 2400,
+    "checkpoint": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_13-08-47_flamingocyclehard_flat_hd1910\\model_2400.pt",
+    "onnx": "D:\\duck\\logs\\night\\onnx\\traj\\v2-ramp-it2400.onnx",
+    "seconds": 120.0
+  },
+  "2800": {
+    "correct_single_support_pct": 87.0,
+    "both_down_while_asked_pct": 6.0,
+    "wrong_foot_down_pct": 2.7,
+    "fall_rate_per_1000_steps": 0.0,
+    "trunk_tilt_deg_mean": 19.3,
+    "one_foot_frames_neither_down_pct": 4.2,
+    "per_side": {
+      "right_stance": {
+        "correct_single_support_pct": 85.1,
+        "mean_swing_clearance_mm": 127.4,
+        "max_swing_clearance_mm": 183.9,
+        "never_left_ground_pct": 9.7
+      },
+      "left_stance": {
+        "correct_single_support_pct": 95.2,
+        "mean_swing_clearance_mm": 151.4,
+        "max_swing_clearance_mm": 168.1,
+        "never_left_ground_pct": 4.6
+      }
+    },
+    "best_mean_mm": 151.4,
+    "worst_mean_mm": 127.4,
+    "iteration": 2800,
+    "checkpoint": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_13-08-47_flamingocyclehard_flat_hd1910\\model_2800.pt",
+    "onnx": "D:\\duck\\logs\\night\\onnx\\traj\\v2-ramp-it2800.onnx",
+    "seconds": 120.0
+  },
+  "3600": {
+    "correct_single_support_pct": 91.1,
+    "both_down_while_asked_pct": 6.1,
+    "wrong_foot_down_pct": 1.1,
+    "fall_rate_per_1000_steps": 0.2,
+    "trunk_tilt_deg_mean": 18.0,
+    "one_foot_frames_neither_down_pct": 1.7,
+    "per_side": {
+      "right_stance": {
+        "correct_single_support_pct": 89.3,
+        "mean_swing_clearance_mm": 140.0,
+        "max_swing_clearance_mm": 198.8,
+        "never_left_ground_pct": 7.9
+      },
+      "left_stance": {
+        "correct_single_support_pct": 94.1,
+        "mean_swing_clearance_mm": 159.8,
+        "max_swing_clearance_mm": 180.1,
+        "never_left_ground_pct": 5.9
+      }
+    },
+    "best_mean_mm": 159.8,
+    "worst_mean_mm": 140.0,
+    "iteration": 3600,
+    "checkpoint": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_13-08-47_flamingocyclehard_flat_hd1910\\model_3600.pt",
+    "onnx": "D:\\duck\\logs\\night\\onnx\\traj\\v2-ramp-it3600.onnx",
+    "seconds": 120.0
+  },
+  "4100": {
+    "correct_single_support_pct": 94.1,
+    "both_down_while_asked_pct": 4.1,
+    "wrong_foot_down_pct": 0.8,
+    "fall_rate_per_1000_steps": 0.2,
+    "trunk_tilt_deg_mean": 20.8,
+    "one_foot_frames_neither_down_pct": 1.1,
+    "per_side": {
+      "right_stance": {
+        "correct_single_support_pct": 88.9,
+        "mean_swing_clearance_mm": 141.8,
+        "max_swing_clearance_mm": 210.7,
+        "never_left_ground_pct": 8.6
+      },
+      "left_stance": {
+        "correct_single_support_pct": 97.7,
+        "mean_swing_clearance_mm": 167.7,
+        "max_swing_clearance_mm": 183.6,
+        "never_left_ground_pct": 2.1
+      }
+    },
+    "best_mean_mm": 167.7,
+    "worst_mean_mm": 141.8,
+    "iteration": 4100,
+    "checkpoint": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_13-08-47_flamingocyclehard_flat_hd1910\\model_4100.pt",
+    "onnx": "D:\\duck\\logs\\night\\onnx\\traj\\v2-ramp-it4100.onnx",
+    "seconds": 120.0
+  },
+  "4499": {
+    "correct_single_support_pct": 93.9,
+    "both_down_while_asked_pct": 5.2,
+    "wrong_foot_down_pct": 0.4,
+    "fall_rate_per_1000_steps": 0.0,
+    "trunk_tilt_deg_mean": 18.2,
+    "one_foot_frames_neither_down_pct": 0.4,
+    "per_side": {
+      "right_stance": {
+        "correct_single_support_pct": 93.6,
+        "mean_swing_clearance_mm": 142.3,
+        "max_swing_clearance_mm": 185.6,
+        "never_left_ground_pct": 5.8
+      },
+      "left_stance": {
+        "correct_single_support_pct": 95.3,
+        "mean_swing_clearance_mm": 161.1,
+        "max_swing_clearance_mm": 176.4,
+        "never_left_ground_pct": 4.7
+      }
+    },
+    "best_mean_mm": 161.1,
+    "worst_mean_mm": 142.3,
+    "iteration": 4499,
+    "checkpoint": "D:\\duck\\repos\\microduck_rl\\logs\\rsl_rl\\flamingocyclehard_flat_hd1910\\2026-12-08_13-08-47_flamingocyclehard_flat_hd1910\\model_4499.pt",
+    "onnx": "D:\\duck\\logs\\night\\onnx\\traj\\v2-ramp-it4499.onnx",
+    "seconds": 120.0
+  }
+}
